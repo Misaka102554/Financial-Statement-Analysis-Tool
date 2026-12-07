@@ -1289,7 +1289,7 @@ def export_results(
     stock_code, stock_name : str
         股票代码与简称。
     output_dir : str | None
-        输出目录；默认脚本目录下的 Analysis_res_Capital。
+        输出目录；默认脚本目录下的 Analysis_res_02_资产资本分析。
     turnover : DataFrame | None
         可选的营运效率表。
 
@@ -1299,7 +1299,7 @@ def export_results(
         输出文件路径。
     """
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    output_dir = output_dir or os.path.join(base_dir, 'Analysis_res_Capital')
+    output_dir = output_dir or os.path.join(base_dir, 'Analysis_res_02_资产资本分析')
     os.makedirs(output_dir, exist_ok=True)
 
     safe_name = re.sub(r'[\\/:*?"<>|]', '_', str(stock_name))

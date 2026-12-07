@@ -3,9 +3,10 @@ __pycache__/
 *.pyc
 
 # 分析结果输出目录（不纳入版本控制）
-Analysis_res_Capital/
-Analysis_res_EVA/
-Analysis_res_Comprehensive/
+Analysis_res_02_资产资本分析/
+Analysis_res_03_股权价值分析/
+Analysis_res_04_综合分析/
+Analysis_res_05_现金流分析/
 
 # Jupyter Notebook 检查点
 .ipynb_checkpoints/

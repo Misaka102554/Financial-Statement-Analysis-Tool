@@ -591,7 +591,7 @@ def export_results(
 ) -> str:
     """输出综合分析 Excel。"""
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    output_dir = output_dir or os.path.join(base_dir, 'Analysis_res_Comprehensive')
+    output_dir = output_dir or os.path.join(base_dir, 'Analysis_res_04_综合分析')
     os.makedirs(output_dir, exist_ok=True)
 
     safe_name = re.sub(r'[\\/:*?"<>|]', '_', str(stock_name))
