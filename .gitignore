@@ -5,6 +5,7 @@ __pycache__/
 # 分析结果输出目录（不纳入版本控制）
 Analysis_res_Capital/
 Analysis_res_EVA/
+Analysis_res_Comprehensive/
 
 # Jupyter Notebook 检查点
 .ipynb_checkpoints/
