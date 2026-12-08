@@ -57,7 +57,8 @@ MONEY_SCALE = 1e8          # 元 -> 亿元
 MONEY_UNIT = '亿元'
 EPS = 1e-9
 DEFAULT_YEARS = 5
-DEFAULT_EXPECTED_RETURN = 0.08   # 股东预期回报率（书中简化口径取 8%）
+DEFAULT_EXPECTED_RETURN = float(input('请输入股东预期回报率（小数形式）: '))      # 股东预期回报率
+# DEFAULT_EXPECTED_RETURN = 0.08   # 股东预期回报率（书中简化口径取 8%）
 DEFAULT_TAX_RATE = 0.25          # 实际所得税税率缺失时的兜底值
 
 
