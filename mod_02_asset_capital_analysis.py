@@ -78,13 +78,22 @@ def _coalesce(raw: pd.DataFrame, *keys) -> pd.Series:
       - 其他应收款：优先“其他应收款合计”，缺失年份再用“其他应收款”；
       - 交易性金融资产：优先“交易性金融资产”/“以公允价值计量且其变动
         计入当期损益的金融资产”。
+
+    兼容 mod_00 把多个英文 key 映射到同一中文列名的情况：
+    当 raw[key] 返回 DataFrame 时，对每列按"第一个非零值"合并。
     """
     out = None
     for key in keys:
         if key not in raw.columns:
             continue
-        s = _num(raw[key])
-        out = s if out is None else out.where(out.abs() > EPS, s)
+        col = raw[key]
+        series_list = [col] if isinstance(col, pd.Series) else [col[c] for c in col.columns]
+        for s_raw in series_list:
+            try:
+                s = _num(s_raw)
+            except TypeError:
+                continue
+            out = s if out is None else out.where(out.abs() > EPS, s)
     return _zeros(raw.index) if out is None else out
 
 

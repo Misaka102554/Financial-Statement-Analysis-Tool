@@ -77,13 +77,24 @@ def _zeros(index) -> pd.Series:
 
 
 def _coalesce(raw: pd.DataFrame, *keys) -> pd.Series:
-    """按年度逐个字段取"第一个非零值"，用于同一科目存在多个候选字段。"""
+    """按年度逐个字段取"第一个非零值"，用于同一科目存在多个候选字段。
+
+    兼容 mod_00 把多个英文 key 映射到同一中文列名的情况：
+    当 raw[key] 返回 DataFrame（多列同名列）时，逐列转数值并取第一个非零值。
+    """
     out = None
     for key in keys:
         if key not in raw.columns:
             continue
-        s = _num(raw[key])
-        out = s if out is None else out.where(out.abs() > EPS, s)
+        col = raw[key]
+        # 统一为迭代形式：单列为 Series 时包装成 [Series]，多列为 DataFrame 时迭代各列
+        series_list = [col] if isinstance(col, pd.Series) else [col[c] for c in col.columns]
+        for s_raw in series_list:
+            try:
+                s = _num(s_raw)
+            except TypeError:
+                continue
+            out = s if out is None else out.where(out.abs() > EPS, s)
     return _zeros(raw.index) if out is None else out
 
 

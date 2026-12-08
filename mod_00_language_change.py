@@ -36,7 +36,8 @@ column_mapping = {
     'OPERATE_COST': '营业成本',
 
     # --- 营业费用明细 ---
-    'TAX_AND_SURCHARGE': '税金及附加',
+    # akshare 利润表实际字段名为 OPERATE_TAX_ADD
+    'OPERATE_TAX_ADD': '税金及附加',
     'SALE_EXPENSE': '销售费用',
     'MANAGE_EXPENSE': '管理费用',
     'RESEARCH_EXPENSE': '研发费用',
@@ -56,8 +57,9 @@ column_mapping = {
     'OTHER_COMPRE_INCOME': '其他综合收益',
 
     # --- 营业外收支 ---
-    'NONOPERATE_INCOME': '营业外收入',
-    'NONOPERATE_EXPENSE': '营业外支出',
+    # akshare 实际字段名为 NONBUSINESS_INCOME/EXPENSE
+    'NONBUSINESS_INCOME': '营业外收入',
+    'NONBUSINESS_EXPENSE': '营业外支出',
 
     # --- 利润 ---
     'OPERATE_PROFIT': '营业利润',
@@ -564,12 +566,13 @@ cash_flow_mapping = {
     'NETCASH_OPERATE': '经营活动产生的现金流量净额',
 
     # --- 投资活动 ---
-    'SELL_INVEST_ASSET': '收回投资收到的现金',
+    # akshare 实际字段名
+    'WITHDRAW_INVEST': '收回投资收到的现金',
     'RECEIVE_INVEST_INCOME': '取得投资收益收到的现金',
-    'SELL_FIXED_ASSET': '处置固定资产、无形资产和其他长期资产收回的现金净额',
+    'DISPOSAL_LONG_ASSET': '处置固定资产、无形资产和其他长期资产收回的现金净额',
     'RECEIVE_OTHER_INVEST': '收到其他与投资活动有关的现金',
-    'BUY_FIXED_ASSET': '购建固定资产、无形资产和其他长期资产支付的现金',
-    'BUY_INVEST_ASSET': '投资支付的现金',
+    'CONSTRUCT_LONG_ASSET': '购建固定资产、无形资产和其他长期资产支付的现金',
+    'INVEST_PAY_CASH': '投资支付的现金',
     'PAY_OTHER_INVEST': '支付其他与投资活动有关的现金',
     'NETCASH_INVEST': '投资活动产生的现金流量净额',
 
@@ -583,5 +586,5 @@ cash_flow_mapping = {
 
     # --- 汇总 ---
     'CCE_ADD': '现金及现金等价物净增加额',
-    'CASH_EQUIVALENTS': '期末现金及现金等价物余额',
+    'END_CCE': '期末现金及现金等价物余额',
 }
