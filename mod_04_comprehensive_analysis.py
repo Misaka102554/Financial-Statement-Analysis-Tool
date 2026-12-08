@@ -439,18 +439,27 @@ COMPREHENSIVE_LINE_ORDER = [
 ]
 
 # 比率类关键词：判定为百分比格式（率/回报/贡献/杠杆/债务率/天数/周期/变化(pp)）。
-# 注意：'周转率' 不列入此处——周转率单位是"次/年"，属于普通数值，不应套用百分比。
+# '周转率' 保留在元组中：经营资产/长期经营资产/周转性投入周转率数值本身是小数
+#   （如 0.20），按百分比显示更直观；应收/存货/应付账款周转率在 _TURNOVER_PLAIN_METRICS 单独处理。
 _RATIO_KEYWORDS = (
-    '率', '占比', '占', '回报', '天数', '周期', '变化(pp)', '贡献',
+    '率', '占比', '占', '回报', '周转率', '天数', '周期', '变化(pp)', '贡献',
     '杠杆', '债务率',
+)
+
+# 这些指标名不含"率/回报/贡献"关键词，但本质是回报率/收益率，需按百分比显示，
+# 同时避免被 _scale() 错误除以 1e8
+_PERCENT_EXPLICIT_METRICS = (
+    'ROIC(息前税后经营)', 'ROIC(全口径)',
+    'ROE(杜邦)', '税后债务成本',
+    '杜邦分解_ROE合计', '杜邦分解_债务成本抵减',
 )
 
 
 def _is_ratio(name) -> bool:
-    """是否为百分比/pp 类比率（周转率除外）。"""
+    """是否为比率类指标（百分比/天数/pp 等需要特殊格式，非金额）。"""
     name = str(name)
-    if '周转率' in name:
-        return False
+    if name in _PERCENT_EXPLICIT_METRICS:
+        return True
     return any(k in name for k in _RATIO_KEYWORDS)
 
 
@@ -499,17 +508,35 @@ _DAYS_PLAIN_METRICS = (
     '营业周期(天)', '现金周期(天)',
 )
 
+# 应收账款/存货/应付账款周转率：数值范围大（如 10~50 次/年），按普通数值显示更合适
+_TURNOVER_PLAIN_METRICS = (
+    '应收账款周转率', '存货周转率', '应付账款周转率',
+)
+
 
 def _indicator_format(name) -> str:
-    """根据指标名称确定 Excel 数字格式。"""
+    """根据指标名称确定 Excel 数字格式。
+
+    百分比类（收益率、ROIC/ROE、增长率、经营/长期/周转性投入周转率、贡献等）：
+        写小数比例值，套用 0.00% 显示。
+    天数类（天）、应收/存货/应付账款周转率、变化(pp)：普通两位小数。
+    金额类：千分位两位小数（亿元）。
+    """
     name = str(name)
+    # 周转天数类指标以"天"为单位，需按普通数值输出
     if name in _DAYS_PLAIN_METRICS:
         return '0.00'
-    # 周转率（次/年）为普通数值，不套用百分比
-    if '周转率' in name:
+    # 应收/存货/应付账款周转率：单位"次/年"，数值范围大（几十次），按普通数值
+    if name in _TURNOVER_PLAIN_METRICS:
         return '0.00'
+    # 同比/环比变化(pp)：百分点，普通两位小数
     if '变化(pp)' in name:
         return '0.00'
+    # 显式列出的回报率/收益率指标
+    if name in _PERCENT_EXPLICIT_METRICS:
+        return '0.00%'
+    # 其余比率类指标（经营/长期经营/周转性经营投入周转率、金融/长期股权投资收益率、
+    #   增长率、杜邦分解各贡献、杠杆、债务率等）统一按百分比保留两位小数显示
     if _is_ratio(name):
         return '0.00%'
     return '#,##0.00;[Red]-#,##0.00'
