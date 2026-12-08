@@ -438,18 +438,24 @@ COMPREHENSIVE_LINE_ORDER = [
     'ROIC 变化(pp)', 'EVA回报率 变化(pp)',
 ]
 
+# 比率类关键词：判定为百分比格式（率/回报/贡献/杠杆/债务率/天数/周期/变化(pp)）。
+# 注意：'周转率' 不列入此处——周转率单位是"次/年"，属于普通数值，不应套用百分比。
 _RATIO_KEYWORDS = (
-    '率', '占比', '占', '回报', '周转率', '天数', '周期', '变化(pp)', '贡献',
+    '率', '占比', '占', '回报', '天数', '周期', '变化(pp)', '贡献',
     '杠杆', '债务率',
 )
 
 
 def _is_ratio(name) -> bool:
+    """是否为百分比/pp 类比率（周转率除外）。"""
     name = str(name)
+    if '周转率' in name:
+        return False
     return any(k in name for k in _RATIO_KEYWORDS)
 
 
 def _scale(df: pd.DataFrame) -> pd.DataFrame:
+    """金额类指标除以 1e8 换算为亿元；比率类与周转率类不缩放。"""
     out = df.copy()
     for col in out.columns:
         if pd.api.types.is_numeric_dtype(out[col]) and not _is_ratio(col):
@@ -487,7 +493,33 @@ def _build_info_sheet(stock_name: str, stock_code: str, analyzed: pd.DataFrame) 
     return pd.DataFrame(rows, columns=['项目', '说明'])
 
 
-def _style_sheet(ws, df: pd.DataFrame, has_index: bool = True):
+# 这些周转天数类指标以"天"为单位，需按普通数值输出（两位小数），不能套用百分比格式
+_DAYS_PLAIN_METRICS = (
+    '应收账款周转天数', '存货周转天数', '应付账款周转天数',
+    '营业周期(天)', '现金周期(天)',
+)
+
+
+def _indicator_format(name) -> str:
+    """根据指标名称确定 Excel 数字格式。"""
+    name = str(name)
+    if name in _DAYS_PLAIN_METRICS:
+        return '0.00'
+    # 周转率（次/年）为普通数值，不套用百分比
+    if '周转率' in name:
+        return '0.00'
+    if '变化(pp)' in name:
+        return '0.00'
+    if _is_ratio(name):
+        return '0.00%'
+    return '#,##0.00;[Red]-#,##0.00'
+
+
+def _style_sheet_transposed(ws, df: pd.DataFrame, year_width: int = 22):
+    """
+    为转置后的表格（行=指标，列=年度）设置样式。
+    按每行指标名称与取值类型决定数字格式。
+    """
     try:
         from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
         from openpyxl.utils import get_column_letter
@@ -499,11 +531,11 @@ def _style_sheet(ws, df: pd.DataFrame, has_index: bool = True):
     thin = Side(style='thin', color='D9D9D9')
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
 
-    n_cols = len(df.columns) + (1 if has_index else 0)
-    n_rows = len(df)
+    n_cols = len(df.columns) + 1  # 指标列 + 各年度列
 
-    for col in range(1, n_cols + 1):
-        cell = ws.cell(row=1, column=col)
+    # 表头：A1 为指标标题，其余列为年度
+    for c in range(1, n_cols + 1):
+        cell = ws.cell(row=1, column=c)
         cell.fill = header_fill
         cell.font = header_font
         cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
@@ -511,40 +543,35 @@ def _style_sheet(ws, df: pd.DataFrame, has_index: bool = True):
         if hasattr(cell.value, 'strftime'):
             cell.number_format = 'yyyy-mm-dd'
 
-    for r in range(2, n_rows + 2):
-        for c in range(1, n_cols + 1):
-            cell = ws.cell(row=r, column=c)
-            cell.border = border
-            if has_index and c == 1:
-                cell.font = Font(bold=True)
-                cell.alignment = Alignment(horizontal='left', vertical='center')
-                if hasattr(cell.value, 'strftime'):
-                    cell.number_format = 'yyyy-mm-dd'
-            else:
-                col_name = df.columns[c - 2] if has_index else df.columns[c - 1]
-                if pd.api.types.is_numeric_dtype(df[col_name]):
-                    cell.alignment = Alignment(horizontal='right', vertical='center')
-                    if '变化(pp)' in str(col_name):
-                        cell.number_format = '0.00'
-                    elif _is_ratio(col_name):
-                        cell.number_format = '0.00%'
-                    else:
-                        cell.number_format = '#,##0.00;[Red]-#,##0.00'
-                else:
-                    cell.alignment = Alignment(horizontal='left', vertical='center', wrap_text=True)
+    for r, (label, row) in enumerate(df.iterrows(), start=2):
+        # 第一列：指标名称
+        cell = ws.cell(row=r, column=1)
+        cell.font = Font(bold=True)
+        cell.alignment = Alignment(horizontal='left', vertical='center', wrap_text=True)
+        cell.border = border
 
-    ws.column_dimensions['A'].width = 30 if has_index else 16
-    for c in range(2 if has_index else 1, n_cols + 1):
-        col_name = df.columns[c - 2] if has_index else df.columns[c - 1]
-        width = 18
-        if any(k in str(col_name) for k in ('类型', '判断', '提示')):
-            width = 32
-        ws.column_dimensions[get_column_letter(c)].width = width
+        # 判断该行是否为纯数值行（年度值全为数字或空）
+        numeric_row = all(
+            (v is None) or isinstance(v, (int, float, np.integer, np.floating))
+            for v in row.tolist()
+        )
+        if numeric_row:
+            fmt = _indicator_format(label)
+            for c in range(2, n_cols + 1):
+                cell = ws.cell(row=r, column=c)
+                cell.alignment = Alignment(horizontal='right', vertical='center')
+                cell.border = border
+                cell.number_format = fmt
+        else:
+            for c in range(2, n_cols + 1):
+                cell = ws.cell(row=r, column=c)
+                cell.alignment = Alignment(horizontal='left', vertical='center', wrap_text=True)
+                cell.border = border
 
-    if has_index:
-        ws.freeze_panes = 'B2'
-    else:
-        ws.freeze_panes = 'A2'
+    ws.column_dimensions['A'].width = 30
+    for c in range(2, n_cols + 1):
+        ws.column_dimensions[get_column_letter(c)].width = year_width
+    ws.freeze_panes = 'B2'
     ws.row_dimensions[1].height = 30
     ws.sheet_view.showGridLines = False
 
@@ -599,13 +626,15 @@ def export_results(
 
     t0 = _build_info_sheet(stock_name, stock_code, analyzed)
 
-    # 表1：综合指标（行=年度，列=指标）
+    # 表1：综合指标（转置：行=指标，列=年度）
     cols = [c for c in COMPREHENSIVE_LINE_ORDER if c in analyzed.columns]
     t1 = analyzed[cols].copy()
     t1.index.name = '年度'
-    t1 = _scale(t1)
+    t1 = _scale(t1).T
+    t1.index.name = '指标'
+    t1.columns.name = None
 
-    # 表2：杜邦分解
+    # 表2：杜邦分解（转置：行=指标，列=年度）
     t2 = pd.DataFrame(
         {
             'ROIC(息前税后经营)': analyzed['ROIC(息前税后经营)'],
@@ -619,10 +648,11 @@ def export_results(
             '杜邦分解_ROE合计': analyzed['杜邦分解_ROE合计'],
             'ROE(杜邦)': analyzed['ROE(杜邦)'],
         }
-    )
-    t2.index.name = '年度'
+    ).T
+    t2.index.name = '指标'
+    t2.columns.name = None
 
-    # 表3：营运效率
+    # 表3：营运效率（转置：行=指标，列=年度）
     t3 = pd.DataFrame(
         {
             '经营资产周转率': analyzed['经营资产周转率'],
@@ -634,11 +664,14 @@ def export_results(
             '营业周期(天)': analyzed['营业周期(天)'],
             '现金周期(天)': analyzed['现金周期(天)'],
         }
-    )
-    t3.index.name = '年度'
+    ).T
+    t3.index.name = '指标'
+    t3.columns.name = None
 
-    # 表4：结论
-    t4 = build_conclusion(analyzed).set_index('年度') if len(analyzed) else pd.DataFrame()
+    # 表4：结论（转置：行=分析维度，列=年度）
+    t4 = build_conclusion(analyzed).set_index('年度').T if len(analyzed) else pd.DataFrame()
+    t4.index.name = '分析维度'
+    t4.columns.name = None
 
     with pd.ExcelWriter(output_file, engine='openpyxl') as writer:
         t0.to_excel(writer, sheet_name='0_分析说明', index=False)
@@ -648,10 +681,10 @@ def export_results(
         t4.to_excel(writer, sheet_name='4_结论')
 
         _style_text_sheet(writer.sheets['0_分析说明'], t0)
-        _style_sheet(writer.sheets['1_综合指标'], t1, has_index=True)
-        _style_sheet(writer.sheets['2_杜邦分解'], t2, has_index=True)
-        _style_sheet(writer.sheets['3_营运效率'], t3, has_index=True)
-        _style_text_sheet(writer.sheets['4_结论'], t4.reset_index())
+        _style_sheet_transposed(writer.sheets['1_综合指标'], t1)
+        _style_sheet_transposed(writer.sheets['2_杜邦分解'], t2)
+        _style_sheet_transposed(writer.sheets['3_营运效率'], t3)
+        _style_sheet_transposed(writer.sheets['4_结论'], t4, year_width=42)
 
     print(f'[完成] 综合分析完成！结果已保存至:\n{output_file}')
     return output_file
