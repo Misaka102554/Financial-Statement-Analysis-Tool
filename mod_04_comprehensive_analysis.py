@@ -149,13 +149,27 @@ def fetch_all(stock_code: str, years: int = DEFAULT_YEARS, verbose: bool = True)
 # 2. 营运效率（10.3 节）
 # ============================================================================
 
-def compute_turnover(balance_df: pd.DataFrame, income_df: pd.DataFrame) -> pd.DataFrame:
+def compute_turnover(
+    balance_df: pd.DataFrame,
+    income_df: pd.DataFrame,
+    base_turnover: pd.DataFrame | None = None,
+) -> pd.DataFrame:
     """
     第10章口径的周转率指标。
 
     与 mod_02 中 compute_turnover 的差异：
       - 增加经营资产 / 长期经营资产 / 周转性经营投入周转率；
       - 复用 mod_02 资产资本表的重构结果（已经把金融资产、长期股权投资剔除）。
+
+    参数
+    ----
+    balance_df : DataFrame
+        资产资本表 analyze() 的结果（行=年度Timestamp）。
+    income_df : DataFrame
+        含"营业收入""营业成本"的利润表（行=年度Timestamp）。
+    base_turnover : DataFrame | None
+        mod_02 compute_turnover 的结果。传入时直接复用其中的应收/存货/应付账款
+        周转率与周转天数，仅补算第10章口径的经营资产类周转率，避免重复计算。
     """
     years = list(balance_df.index)
     income = income_df.reindex(years)
@@ -170,21 +184,41 @@ def compute_turnover(balance_df: pd.DataFrame, income_df: pd.DataFrame) -> pd.Da
     avg_lt_op_asset = _avg(g('长期经营资产合计'))
     avg_turnover_input = _avg(g('周转性经营投入'))
 
-    # 经营性应收/应付/存货（来自资产资本表的明细）
-    ar = g('应收账款') + g('应收票据') + g('应收票据及应收账款') + g('应收款项融资')
-    inventory = g('存货')
-    ap = g('应付账款') + g('应付票据') + g('应付票据及应付账款')
-
-    avg_ar = _avg(ar)
-    avg_inv = _avg(inventory)
-    avg_ap = _avg(ap)
-
     revenue = pd.to_numeric(income['营业收入'], errors='coerce')
     cost = pd.to_numeric(income['营业成本'], errors='coerce')
 
-    df = pd.DataFrame(index=balance_df.index)
-    df['营业收入'] = revenue
-    df['营业成本'] = cost
+    if base_turnover is not None:
+        # 复用 mod_02 已算好的传统周转率，只补算第10章口径的经营资产类指标
+        df = base_turnover.reindex(balance_df.index).copy()
+        df['营业收入'] = revenue
+        df['营业成本'] = cost
+    else:
+        # 经营性应收/应付/存货（来自资产资本表的明细）
+        ar = g('应收账款') + g('应收票据') + g('应收票据及应收账款') + g('应收款项融资')
+        inventory = g('存货')
+        ap = g('应付账款') + g('应付票据') + g('应付票据及应付账款')
+
+        avg_ar = _avg(ar)
+        avg_inv = _avg(inventory)
+        avg_ap = _avg(ap)
+
+        df = pd.DataFrame(index=balance_df.index)
+        df['营业收入'] = revenue
+        df['营业成本'] = cost
+
+        # ---- 传统周转率（与 mod_02 保持一致） ----
+        df['平均应收账款'] = avg_ar
+        df['平均存货'] = avg_inv
+        df['平均应付账款'] = avg_ap
+        df['应收账款周转率'] = _div(revenue, avg_ar)
+        df['存货周转率'] = _div(cost, avg_inv)
+        df['应付账款周转率'] = _div(cost, avg_ap)
+
+        df['应收账款周转天数'] = _div(365.0, df['应收账款周转率'])
+        df['存货周转天数'] = _div(365.0, df['存货周转率'])
+        df['应付账款周转天数'] = _div(365.0, df['应付账款周转率'])
+        df['营业周期(天)'] = df['存货周转天数'] + df['应收账款周转天数']
+        df['现金周期(天)'] = df['营业周期(天)'] - df['应付账款周转天数']
 
     # ---- 第10章口径的经营资产周转率 ----
     df['平均经营资产'] = avg_op_asset
@@ -193,20 +227,6 @@ def compute_turnover(balance_df: pd.DataFrame, income_df: pd.DataFrame) -> pd.Da
     df['经营资产周转率'] = _div(revenue, avg_op_asset)
     df['长期经营资产周转率'] = _div(revenue, avg_lt_op_asset)
     df['周转性经营投入周转率'] = _div(revenue, avg_turnover_input.where(avg_turnover_input > 0))
-
-    # ---- 传统周转率（与 mod_02 保持一致） ----
-    df['平均应收账款'] = avg_ar
-    df['平均存货'] = avg_inv
-    df['平均应付账款'] = avg_ap
-    df['应收账款周转率'] = _div(revenue, avg_ar)
-    df['存货周转率'] = _div(cost, avg_inv)
-    df['应付账款周转率'] = _div(cost, avg_ap)
-
-    df['应收账款周转天数'] = _div(365.0, df['应收账款周转率'])
-    df['存货周转天数'] = _div(365.0, df['存货周转率'])
-    df['应付账款周转天数'] = _div(365.0, df['应付账款周转率'])
-    df['营业周期(天)'] = df['存货周转天数'] + df['应收账款周转天数']
-    df['现金周期(天)'] = df['营业周期(天)'] - df['应付账款周转天数']
 
     return df
 
@@ -340,6 +360,9 @@ def analyze_comprehensive(
     df['ROIC 变化(pp)'] = df['ROIC(息前税后经营)'].diff(-1) * 100.0
     df['EVA回报率 变化(pp)'] = df['EVA回报率'].diff(-1) * 100.0
 
+    # 确保降序排列（最新年在前），供 print_summary / build_conclusion 统一使用
+    df = df.sort_index(ascending=False)
+    df.index.name = '年度'
     return df
 
 
@@ -642,6 +665,7 @@ def export_results(
     stock_code: str,
     stock_name: str,
     output_dir: str | None = None,
+    verbose: bool = True,
 ) -> str:
     """输出综合分析 Excel。"""
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -713,7 +737,8 @@ def export_results(
         _style_sheet_transposed(writer.sheets['3_营运效率'], t3)
         _style_sheet_transposed(writer.sheets['4_结论'], t4, year_width=42)
 
-    print(f'[完成] 综合分析完成！结果已保存至:\n{output_file}')
+    if verbose:
+        print(f'[完成] 综合分析完成！结果已保存至:\n{output_file}')
     return output_file
 
 
@@ -721,8 +746,11 @@ def export_results(
 # 6. 主程序
 # ============================================================================
 
-def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str):
+def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str,
+                  verbose: bool = True):
     """在控制台打印最新年度核心结论。"""
+    if not verbose:
+        return
     if analyzed.empty:
         return
     latest = analyzed.iloc[0]
@@ -766,6 +794,46 @@ def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str):
         print('  未发现明显风险信号')
 
 
+def run_with_data(
+    balance_analyzed: pd.DataFrame,
+    eva_analyzed: pd.DataFrame,
+    turnover_df: pd.DataFrame,
+    stock_code: str,
+    stock_name: str,
+    verbose: bool = False,
+    output_dir: str | None = None,
+):
+    """
+    供主控模块调用的入口：跳过 fetch，直接用 mod_02 / mod_03 的 analyze 结果完成综合分析与导出。
+
+    参数
+    ----
+    balance_analyzed : DataFrame
+        mod_02 analyze() 的结果（行=年度Timestamp, 列=项目）。
+    eva_analyzed : DataFrame
+        mod_03 analyze() 的结果（行=年度Timestamp, 列=项目）。
+    turnover_df : DataFrame
+        周转率表（来自 compute_turnover）。
+    verbose : bool
+        是否打印控制台结论。
+
+    返回
+    ----
+    analyzed : DataFrame
+        analyze_comprehensive() 的结果。
+    conclusion : DataFrame
+        build_conclusion() 的分年度结论。
+    excel_path : str
+        Excel 输出路径。
+    """
+    analyzed = analyze_comprehensive(balance_analyzed, eva_analyzed, turnover_df)
+    excel_path = export_results(analyzed, stock_code, stock_name, output_dir=output_dir, verbose=verbose)
+    conclusion = build_conclusion(analyzed)
+    print_summary(analyzed, stock_name, stock_code, verbose=verbose)
+
+    return analyzed, conclusion, excel_path
+
+
 def main():
     user_input = input('请输入股票名称或代码: ').strip()
     stock_code = get_full_stock_code(user_input)
@@ -780,9 +848,9 @@ def main():
         income_df = fetch_income_data(stock_code, years=DEFAULT_YEARS)
         turnover_df = compute_turnover(balance_df, income_df)
 
-        analyzed = analyze_comprehensive(balance_df, eva_df, turnover_df)
-        export_results(analyzed, stock_code, stock_name)
-        print_summary(analyzed, stock_name, stock_code)
+        run_with_data(
+            balance_df, eva_df, turnover_df, stock_code, stock_name, verbose=True,
+        )
 
     except Exception as exc:  # noqa: BLE001
         print(f'\n[错误] 综合分析过程中出现错误: {exc}')

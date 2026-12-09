@@ -191,9 +191,17 @@ def fetch_cashflow(stock_code: str, years: int = DEFAULT_YEARS,
 
 def fetch_operating_data(stock_code: str, years: int = DEFAULT_YEARS):
     """
-    获取股权价值增加表所需的营业收入、营业成本费用、净利润等数据，
-    用于 11.3 节的勾稽比率计算。直接复用 mod_03 的重构结果。
+    [已弃用] 获取股权价值增加表所需数据。
+
+    独立运行 mod_05 时仍可用，但主控层应直接传入 mod_03 analyze() 的结果，
+    避免重复拉取利润表+资产负债表。
     """
+    import warnings
+    warnings.warn(
+        'fetch_operating_data 已弃用，主控层请直接传入 mod_03 analyze() 结果',
+        DeprecationWarning,
+        stacklevel=2,
+    )
     from mod_03_equity_value_added import fetch_data as fetch_eva
     from mod_03_equity_value_added import restructure_eva_table, analyze as analyze_eva
 
@@ -674,6 +682,7 @@ def export_results(
     stock_name: str,
     vat_rate: float = DEFAULT_VAT_RATE,
     output_dir: str | None = None,
+    verbose: bool = True,
 ) -> str:
     """输出现金流量分析 Excel。"""
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -744,7 +753,8 @@ def export_results(
         _style_sheet(writer.sheets['3_现金流状态与自由现金流'], t3, has_index=True)
         _style_text_sheet(writer.sheets['4_结论'], t4.reset_index())
 
-    print(f'[完成] 分析完成！结果已保存至:\n{output_file}')
+    if verbose:
+        print(f'[完成] 分析完成！结果已保存至:\n{output_file}')
     return output_file
 
 
@@ -752,8 +762,11 @@ def export_results(
 # 6. 主程序
 # ============================================================================
 
-def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str):
+def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str,
+                  verbose: bool = True):
     """在控制台打印最新年度核心结论。"""
+    if not verbose:
+        return
     if analyzed.empty:
         return
     latest = analyzed.iloc[0]
@@ -793,6 +806,50 @@ def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str):
         print('  未发现明显风险信号')
 
 
+def run_with_data(
+    cashflow_df: pd.DataFrame,
+    eva_analyzed: pd.DataFrame,
+    stock_code: str,
+    stock_name: str,
+    vat_rate: float = DEFAULT_VAT_RATE,
+    verbose: bool = False,
+    output_dir: str | None = None,
+):
+    """
+    供主控模块调用的入口：跳过 fetch，直接用已拉取的现金流量表 + mod_03 分析结果完成分析与导出。
+
+    参数
+    ----
+    cashflow_df : DataFrame
+        fetch_cashflow() 返回的现金流量表（index=年度Timestamp, columns=中文科目）。
+    eva_analyzed : DataFrame
+        mod_03 analyze() 的结果（行=年度Timestamp）。主控层直接传入，避免重复拉取利润表。
+    vat_rate : float
+        增值税进项税率，用于成本费用付现率计算。
+    verbose : bool
+        是否打印控制台结论。
+
+    返回
+    ----
+    analyzed : DataFrame
+        analyze_cashflow() 的结果。
+    conclusion : DataFrame
+        build_conclusion() 的分年度结论。
+    excel_path : str
+        Excel 输出路径。
+    """
+    cf_restructured = restructure_cashflow_table(cashflow_df)
+    analyzed = analyze_cashflow(cf_restructured, eva_analyzed, vat_rate=vat_rate)
+    excel_path = export_results(
+        analyzed, stock_code, stock_name, vat_rate=vat_rate, output_dir=output_dir,
+        verbose=verbose,
+    )
+    conclusion = build_conclusion(analyzed)
+    print_summary(analyzed, stock_name, stock_code, verbose=verbose)
+
+    return analyzed, conclusion, excel_path
+
+
 def main():
     user_input = input('请输入股票名称或代码: ').strip()
     stock_code = get_full_stock_code(user_input)
@@ -802,13 +859,12 @@ def main():
 
     try:
         cashflow_df, stock_name = fetch_cashflow(stock_code, years=DEFAULT_YEARS)
+        # 独立运行时内部拉取 mod_03 数据（会触发弃用警告）
         eva_df = fetch_operating_data(stock_code, years=DEFAULT_YEARS)
 
-        cf_restructured = restructure_cashflow_table(cashflow_df)
-        analyzed = analyze_cashflow(cf_restructured, eva_df, vat_rate=DEFAULT_VAT_RATE)
-
-        export_results(analyzed, stock_code, stock_name, vat_rate=DEFAULT_VAT_RATE)
-        print_summary(analyzed, stock_name, stock_code)
+        run_with_data(
+            cashflow_df, eva_df, stock_code, stock_name, verbose=True,
+        )
 
     except Exception as exc:  # noqa: BLE001
         print(f'\n[错误] 分析过程中出现错误: {exc}')

@@ -1287,6 +1287,7 @@ def export_results(
     stock_name: str,
     output_dir: str | None = None,
     turnover: pd.DataFrame | None = None,
+    verbose: bool = True,
 ) -> str:
     """
     输出资产资本分析 Excel。
@@ -1439,7 +1440,8 @@ def export_results(
         if t7 is not None:
             _style_sheet(writer.sheets['7_营运效率'], t7, has_index=True, mode='mixed')
 
-    print(f'[完成] 分析完成！结果已保存至:\n{output_file}')
+    if verbose:
+        print(f'[完成] 分析完成！结果已保存至:\n{output_file}')
     return output_file
 
 
@@ -1447,8 +1449,11 @@ def export_results(
 # 7. 主程序
 # ============================================================================
 
-def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str):
+def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str,
+                  verbose: bool = True):
     """在控制台打印最新年度的核心结论。"""
+    if not verbose:
+        return
     if analyzed.empty:
         return
     latest = analyzed.iloc[0]
@@ -1507,6 +1512,61 @@ def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str):
         print('  [警告] 分类差异较大，可能含未分类科目或金融子公司，请结合年报附注分析。')
 
 
+def run_with_data(
+    raw_bs: pd.DataFrame,
+    raw_income_for_turnover: pd.DataFrame,
+    stock_code: str,
+    stock_name: str,
+    verbose: bool = False,
+    output_dir: str | None = None,
+):
+    """
+    供主控模块调用的入口：跳过 fetch，直接用已拉取的数据完成分析与导出。
+
+    参数
+    ----
+    raw_bs : DataFrame
+        fetch_data() 返回的资产负债表（index=科目, columns=年度Timestamp）。
+    raw_income_for_turnover : DataFrame
+        fetch_income_data() 返回的利润表（index=年度Timestamp, columns=[营业收入, 营业成本]）。
+    stock_code, stock_name : str
+    verbose : bool
+        是否打印控制台结论（主控层已自己打印，传 False 即可）。
+    output_dir : str | None
+        可选的输出目录。
+
+    返回
+    ----
+    analyzed : DataFrame
+        analyze() 的结果（行=年度Timestamp, 列=项目）。
+    conclusion : DataFrame
+        build_conclusion() 的分年度结论。
+    excel_path : str
+        Excel 输出路径。
+    turnover_df : DataFrame | None
+        营运效率周转率表（供 mod_04 复用）。
+    """
+    restructured = restructure_balance_sheet(raw_bs)
+    analyzed = analyze(restructured)
+
+    turnover = None
+    if raw_income_for_turnover is not None:
+        try:
+            turnover = compute_turnover(restructured, raw_income_for_turnover)
+        except Exception:  # noqa: BLE001
+            turnover = None
+
+    excel_path = export_results(
+        analyzed, stock_code, stock_name,
+        output_dir=output_dir, turnover=turnover,
+        verbose=verbose,
+    )
+    conclusion = build_conclusion(analyzed)
+    print_summary(analyzed, stock_name, stock_code, verbose=verbose)
+
+    return analyzed, conclusion, excel_path, turnover
+
+
 def main():
     user_input = input('请输入股票名称或代码: ').strip()
     stock_code = get_full_stock_code(user_input)
@@ -1516,18 +1576,16 @@ def main():
 
     try:
         raw_df, stock_name = fetch_data(stock_code, years=DEFAULT_YEARS)
-        restructured = restructure_balance_sheet(raw_df)
-        analyzed = analyze(restructured)
 
-        turnover = None
+        turnover_income = None
         try:
-            income_df = fetch_income_data(stock_code, years=DEFAULT_YEARS)
-            turnover = compute_turnover(restructured, income_df)
+            turnover_income = fetch_income_data(stock_code, years=DEFAULT_YEARS)
         except Exception as exc:  # noqa: BLE001
             print(f'[警告] 营运效率补充分析失败（不影响主分析）: {exc}')
 
-        export_results(analyzed, stock_code, stock_name, turnover=turnover)
-        print_summary(analyzed, stock_name, stock_code)
+        run_with_data(
+            raw_df, turnover_income, stock_code, stock_name, verbose=True,
+        )
 
     except Exception as exc:  # noqa: BLE001
         print(f'\n[错误] 分析过程中出现错误: {exc}')

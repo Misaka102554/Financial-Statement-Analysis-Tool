@@ -57,8 +57,7 @@ MONEY_SCALE = 1e8          # 元 -> 亿元
 MONEY_UNIT = '亿元'
 EPS = 1e-9
 DEFAULT_YEARS = 5
-DEFAULT_EXPECTED_RETURN = float(input('请输入股东预期回报率（小数形式）: '))      # 股东预期回报率
-# DEFAULT_EXPECTED_RETURN = 0.08   # 股东预期回报率（书中简化口径取 8%）
+DEFAULT_EXPECTED_RETURN = 0.08   # 股东预期回报率（书中简化口径取 8%）
 DEFAULT_TAX_RATE = 0.25          # 实际所得税税率缺失时的兜底值
 
 
@@ -796,6 +795,7 @@ def export_results(
     stock_code: str,
     stock_name: str,
     output_dir: str | None = None,
+    verbose: bool = True,
 ) -> str:
     """输出股权价值增加表 Excel。"""
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -900,7 +900,8 @@ def export_results(
         _style_sheet(writer.sheets['4_利润与价值创造'], t4, has_index=True, mode='mixed')
         _style_text_sheet(writer.sheets['5_结论'], t5.reset_index())
 
-    print(f'[完成] 分析完成！结果已保存至:\n{output_file}')
+    if verbose:
+        print(f'[完成] 分析完成！结果已保存至:\n{output_file}')
     return output_file
 
 
@@ -908,8 +909,11 @@ def export_results(
 # 6. 主程序
 # ============================================================================
 
-def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str):
+def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str,
+                  verbose: bool = True):
     """在控制台打印最新年度的核心结论。"""
+    if not verbose:
+        return
     if analyzed.empty:
         return
     latest = analyzed.iloc[0]
@@ -952,6 +956,51 @@ def print_summary(analyzed: pd.DataFrame, stock_name: str, stock_code: str):
         print('  未发现明显风险信号')
 
 
+def run_with_data(
+    income_df: pd.DataFrame,
+    equity_series: pd.Series,
+    stock_code: str,
+    stock_name: str,
+    expected_return: float = DEFAULT_EXPECTED_RETURN,
+    verbose: bool = False,
+    output_dir: str | None = None,
+):
+    """
+    供主控模块调用的入口：跳过 fetch，直接用已拉取的利润表+权益数据完成分析与导出。
+
+    参数
+    ----
+    income_df : DataFrame
+        fetch_data() 返回的利润表（index=年度Timestamp, columns=中文科目）。
+    equity_series : Series
+        fetch_data() 返回的股东权益序列（index=年度Timestamp）。
+    expected_return : float
+        股东预期回报率（默认 8%）。
+    verbose : bool
+        是否打印控制台结论。
+    output_dir : str | None
+        可选的输出目录。
+
+    返回
+    ----
+    analyzed : DataFrame
+        analyze() 的结果。
+    conclusion : DataFrame
+        build_conclusion() 的分年度结论。
+    excel_path : str
+        Excel 输出路径。
+    """
+    restructured = restructure_eva_table(
+        income_df, equity_series, expected_return=expected_return
+    )
+    analyzed = analyze(restructured)
+    excel_path = export_results(analyzed, stock_code, stock_name, output_dir=output_dir, verbose=verbose)
+    conclusion = build_conclusion(analyzed)
+    print_summary(analyzed, stock_name, stock_code, verbose=verbose)
+
+    return analyzed, conclusion, excel_path
+
+
 def main():
     user_input = input('请输入股票名称或代码: ').strip()
     stock_code = get_full_stock_code(user_input)
@@ -959,14 +1008,20 @@ def main():
         print('[错误] 无法识别股票代码，请检查输入是否正确。')
         return
 
+    # 独立使用时交互获取股东预期回报率
+    try:
+        exp_input = input(f'请输入股东预期回报率（小数形式，默认 {DEFAULT_EXPECTED_RETURN}）: ').strip()
+        expected_return = float(exp_input) if exp_input else DEFAULT_EXPECTED_RETURN
+    except ValueError:
+        print(f'[警告] 输入无效，使用默认值 {DEFAULT_EXPECTED_RETURN}')
+        expected_return = DEFAULT_EXPECTED_RETURN
+
     try:
         income_df, equity_series, stock_name = fetch_data(stock_code, years=DEFAULT_YEARS)
-        restructured = restructure_eva_table(
-            income_df, equity_series, expected_return=DEFAULT_EXPECTED_RETURN
+        run_with_data(
+            income_df, equity_series, stock_code, stock_name,
+            expected_return=expected_return, verbose=True,
         )
-        analyzed = analyze(restructured)
-        export_results(analyzed, stock_code, stock_name)
-        print_summary(analyzed, stock_name, stock_code)
 
     except Exception as exc:  # noqa: BLE001
         print(f'\n[错误] 分析过程中出现错误: {exc}')
