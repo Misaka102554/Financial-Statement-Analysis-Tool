@@ -1,12 +1,12 @@
 ' =====================================================================
-'  è´¢åŠ¡åˆ†æå·¥å…· Â· é™é»˜å¯åŠ¨ï¼ˆæ— é»‘è‰²æ§åˆ¶å°çª—å£ï¼‰
-'  è‡ªåŠ¨æ¢æµ‹ .venv / py launcher / python å‘½ä»¤
+'  Misaka ²ÆÎñ·ÖÎö ¡¤ ¾²Ä¬Æô¶¯£¨ÎŞºÚÉ«¿ØÖÆÌ¨´°¿Ú£©
+'  »á×Ô¶¯Ì½²â .venv ÄÚµÄ pythonw.exe£»Î´ÕÒµ½ÔòÌáÊ¾ÏÈÔËĞĞ °²×°»·¾³.bat
 ' =====================================================================
 
 Option Explicit
 
 Dim fso, sh, scriptDir, projectRoot, target, logPath
-Dim pythonExe, cmdLine, errCode
+Dim pythonExe, cmdLine, errCode, envPath
 
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh  = CreateObject("WScript.Shell")
@@ -16,61 +16,35 @@ projectRoot = fso.GetParentFolderName(scriptDir)
 target      = fso.BuildPath(projectRoot, "gui\app.py")
 logPath     = fso.BuildPath(projectRoot, "runtime_error.log")
 
-' Step 1: é¡¹ç›®æ ¹ .venv
+' Step 1: ÏîÄ¿¸ù .venv\Scripts\pythonw.exe £¨°²×°»·¾³.bat ½¨ºÃµÄ£©
 pythonExe = ""
-If fso.FileExists(fso.BuildPath(projectRoot, ".venv\Scripts\pythonw.exe")) Then
-    pythonExe = fso.BuildPath(projectRoot, ".venv\Scripts\pythonw.exe")
-ElseIf fso.FileExists(fso.BuildPath(projectRoot, ".venv\Scripts\python.exe")) Then
-    pythonExe = fso.BuildPath(projectRoot, ".venv\Scripts\python.exe")
+envPath = fso.BuildPath(projectRoot, ".venv\Scripts")
+If fso.FileExists(fso.BuildPath(envPath, "pythonw.exe")) Then
+    pythonExe = fso.BuildPath(envPath, "pythonw.exe")
+ElseIf fso.FileExists(fso.BuildPath(envPath, "python.exe")) Then
+    pythonExe = fso.BuildPath(envPath, "python.exe")
 End If
 
 If pythonExe = "" Then
-    ' Step 2: æ¢æµ‹ py launcher æˆ– python å‘½ä»¤èƒ½ import PySide6 çš„
-    Dim candidates(2)
-    candidates(0) = "py -3 -c ""import PySide6"" >nul 2>&1"
-    candidates(1) = "python -c ""import PySide6"" >nul 2>&1"
-    Dim i, exeCandidate
-    For i = 0 To UBound(candidates)
-        errCode = sh.Run("cmd /c " & """" & candidates(i) & """", 0, True)
-        If errCode = 0 Then
-            If InStr(candidates(i), "py -3") > 0 Then
-                pythonExe = "py -3"
-            Else
-                pythonExe = "python"
-            End If
-            Exit For
-        End If
-    Next
-End If
-
-If pythonExe = "" Then
-    MsgBox "æ‰¾ä¸åˆ°å¯ç”¨çš„ Python ç¯å¢ƒï¼ˆéœ€è¦ PySide6ï¼‰ã€‚" & vbCrLf & vbCrLf & _
-           "é¦–æ¬¡ä½¿ç”¨è¯·åŒå‡» packaging\å®‰è£…ç¯å¢ƒ.bat å®Œæˆä¾èµ–å®‰è£…ï¼Œ" & vbCrLf & _
-           "æˆ–æ”¹ç”¨ã€Œå¯åŠ¨.batã€æŸ¥çœ‹è¯¦ç»†é”™è¯¯ã€‚", _
-           16, "è´¢åŠ¡åˆ†æå·¥å…·"
+    MsgBox "ÕÒ²»µ½ Python »·¾³¡£" & vbCrLf & vbCrLf & _
+           "ÇëÏÈË«»÷ packaging\°²×°»·¾³.bat Íê³ÉÒÀÀµ°²×°£¬" & vbCrLf & _
+           "°²×°Íê³ÉºóÔÙ´ÎË«»÷±¾ÎÄ¼ş¼´¿ÉÕı³£Æô¶¯¡£", _
+           16, "Misaka ²ÆÎñ·ÖÎö"
     WScript.Quit 1
 End If
 
 If Not fso.FileExists(target) Then
-    MsgBox "æœªæ‰¾åˆ° gui\app.pyï¼Œé¡¹ç›®æ–‡ä»¶ä¸å®Œæ•´ï¼š" & vbCrLf & projectRoot, _
-           16, "è´¢åŠ¡åˆ†æå·¥å…·"
+    MsgBox "Î´ÕÒµ½ gui\app.py£¬ÏîÄ¿ÎÄ¼ş²»ÍêÕû£º" & vbCrLf & projectRoot, _
+           16, "Misaka ²ÆÎñ·ÖÎö"
     WScript.Quit 1
 End If
 
-' ç”¨ cmd /c åŒ…ä¸€å±‚ï¼ŒæŠŠé”™è¯¯è¾“å‡ºé‡å®šå‘åˆ°æ—¥å¿—
-cmdLine = "cmd /c " & _
-          """" & """" & pythonExe & """" & " " & _
-          """" & target & """" & " 2>" & _
-          """" & logPath & """" & """"
-
+' Æô¶¯£¨pythonw ±¾Éí¾ÍÎŞ¿ØÖÆÌ¨£¬Ö±½Ó Run ¼´¿É£©
 sh.CurrentDirectory = projectRoot
 On Error Resume Next
-sh.Run cmdLine, 0, False
-errCode = Err.Number
-On Error GoTo 0
-
+errCode = sh.Run("""" & pythonExe & """ """ & target & """", 0, False)
 If errCode <> 0 Then
-    MsgBox "å¯åŠ¨å¤±è´¥ï¼ˆé”™è¯¯ç  " & errCode & "ï¼‰ã€‚" & vbCrLf & vbCrLf & _
-           "è¯·æ”¹ç”¨ã€Œå¯åŠ¨.batã€æŸ¥çœ‹è¯¦ç»†é”™è¯¯ã€‚", _
-           16, "è´¢åŠ¡åˆ†æå·¥å…·"
+    MsgBox "Æô¶¯Ê§°Ü£¨´íÎóÂë " & errCode & "£©¡£" & vbCrLf & vbCrLf & _
+           "Çë¸ÄÓÃ¡¸Æô¶¯.bat¡¹²é¿´ÏêÏ¸´íÎóĞÅÏ¢¡£", _
+           16, "Misaka ²ÆÎñ·ÖÎö"
 End If
