@@ -137,4 +137,15 @@ py -3.12 -m venv .venv
 
 ## 📄 License
 
-个人学习与交流用途。
+本项目采用 **CC BY-NC-SA 4.0**（Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International）许可。
+
+### 你可以自由地
+- **分享**：以任何媒介或格式复制、再分发本项目
+- **改编**：基于本项目进行 Remix、转换、二次创作
+
+### 但必须遵守
+- **署名（BY）**：保留版权声明，提供许可证链接，并说明是否有改动
+- **非商业（NC）**：不得用于商业目的
+- **相同方式分享（SA）**：如果你改编、转换或基于本项目创作，必须采用相同的许可证分发你的成果
+
+完整法律文本见仓库根目录 [`LICENSE`](./LICENSE)，人类可读版本见 [Creative Commons 官网](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode)。
