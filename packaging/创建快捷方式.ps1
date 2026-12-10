@@ -52,13 +52,13 @@ foreach ($s in $Shortcuts) {
     $sc.TargetPath       = $PythonW
     $sc.Arguments       = "`"$Target`""
     $sc.WorkingDirectory = $ProjectRoot
-    $sc.Description      = '财务分析工具'
+    $sc.Description      = 'Misaka 财务分析工具'
     if (Test-Path $IconPath) { $sc.IconLocation = $IconPath }
     $sc.Save()
     Write-Host "[OK] $($s.Desc) 快捷方式: $($s.Path)" -ForegroundColor Green
 }
 
 Write-Host ''
-Write-Host '完成！可以在桌面或开始菜单找到「财务分析工具」快捷方式。' -ForegroundColor Cyan
+Write-Host '完成！可以在桌面或开始菜单找到「Misaka 财务分析」快捷方式。' -ForegroundColor Cyan
 Write-Host ''
 Read-Host '按回车退出'
