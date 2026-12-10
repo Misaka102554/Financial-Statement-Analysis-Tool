@@ -1,9 +1,9 @@
 @echo off
-title Misaka è´¢åŠ¡åˆ†æ - ç¯å¢ƒæ£€æŸ¥
+title Misaka ²ÆÎñ·ÖÎö - »·¾³°²×°
 
 rem =====================================================================
-rem  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ Ò»ï¿½ï¿½ï¿½ï¿½×°ï¿½Å±ï¿½ï¿½ï¿½Windowsï¿½ï¿½
-rem  ï¿½ï¿½ï¿½Ì£ï¿½ï¿½ï¿½ï¿½ Python -> ï¿½ï¿½ï¿½ï¿½ .venv -> ï¿½å»ªÔ´×°ï¿½ï¿½ï¿½ï¿½ -> ï¿½Ô¼ï¿½
+rem  Misaka ²ÆÎñ·ÖÎö ¡¤ »·¾³°²×°£¨Windows£©
+rem  ÓÅÏÈÊ¹ÓÃÏÖÓĞ conda env£»Ã»ÓĞÔÙ´´½¨ .venv ²¢°²×°ÒÀÀµ
 rem =====================================================================
 
 set "PROJECT_ROOT=%~dp0.."
@@ -11,64 +11,115 @@ cd /d "%PROJECT_ROOT%"
 
 echo.
 echo  ============================================================
-echo      Misaka è´¢åŠ¡åˆ†æ - ç¯å¢ƒè‡ªæ£€
+echo      Misaka ²ÆÎñ·ÖÎö - »·¾³°²×°
 echo  ============================================================
 echo.
-echo  ï¿½ï¿½Ä¿Ä¿Â¼: %PROJECT_ROOT%
+echo  ÏîÄ¿Ä¿Â¼: %PROJECT_ROOT%
 echo.
 
 rem ---------------------------------------------------------------------
-rem 1) Ñ°ï¿½ï¿½ Python 3.9 ~ 3.12
+rem 1) ÓÅÏÈ¼ì²é conda env finance_env
 rem ---------------------------------------------------------------------
-echo  [1/4] ï¿½ï¿½ï¿½ Python ï¿½ï¿½ï¿½ï¿½ ...
+echo  [1/3] ¼ì²é conda »·¾³ finance_env ...
+set "ENV_HOME=%USERPROFILE%\.conda\envs\finance_env"
 set "PY_CMD="
 
-if exist ".venv\Scripts\python.exe" (
-    echo        .venv ï¿½Ñ´ï¿½ï¿½Ú£ï¿½ï¿½ï¿½ï¿½ï¿½ Python ï¿½ï¿½ï¿½
-    goto :CREATE_VENV
-)
-
-where py >nul 2>&1
-if not errorlevel 1 (
-    set "PY_CMD=py -3"
-)
-
-if not defined PY_CMD (
-    where python >nul 2>&1
+if exist "%ENV_HOME%\python.exe" (
+    for /f "tokens=*" %%v in ('"%ENV_HOME%\python.exe" -c "import sys; sys.exit(0 if (3,9)<=(sys.version_info[0],sys.version_info[1])<(3,13) else 1)" 2^>nul') do set "DUMMY=%%v"
     if not errorlevel 1 (
-        python -c "import sys; sys.exit(0 if (3,9)<=(sys.version_info[0],sys.version_info[1])<(3,13) else 1)" >nul 2>&1
-        if not errorlevel 1 set "PY_CMD=python"
+        set "PY_CMD=%ENV_HOME%\python.exe"
+        echo        ·¢ÏÖ %ENV_HOME%
+        for /f "tokens=*" %%v in ('"%PY_CMD%" -c "import sys; print(sys.version.split()[0])" 2^>nul') do set "PY_VER=%%v"
+        echo        Python %PY_VER%  [OK]
+        echo        Ö±½ÓÊ¹ÓÃ¸Ã»·¾³£¬Ìø¹ı´´½¨ .venv
+        goto :CHECK_DEPS
     )
 )
+echo        Î´·¢ÏÖ conda finance_env£¬½«´´½¨ .venv
 
-if not defined PY_CMD (
+rem ---------------------------------------------------------------------
+rem 2) Ì½²â¿ÉÓÃ Python£¨.venv ´´½¨ÓÃ£©
+rem ---------------------------------------------------------------------
+echo.
+echo  [2/3] Ì½²âÏµÍ³ Python ...
+
+if exist ".venv\Scripts\python.exe" (
+    set "PY_CMD=.venv\Scripts\python.exe"
+    echo        .venv ÒÑ´æÔÚ£¬Ìø¹ı´´½¨
+    goto :CHECK_DEPS
+)
+
+set "SYS_PY="
+where py >nul 2>&1
+if not errorlevel 1 set "SYS_PY=py -3"
+
+if not defined SYS_PY (
+    where python >nul 2>&1
+    if not errorlevel 1 set "SYS_PY=python"
+)
+
+if not defined SYS_PY (
     echo.
-    echo  è¯·ç¡®è®¤è¯¥ç¯å¢ƒå­˜åœ¨ï¼Œæˆ–åœ¨ conda ä¸­æ‰‹åŠ¨åˆ›å»º:
-    echo      conda create -n finance_env python=3.9 -y
-    echo      conda activate finance_env
-    echo      pip install -r requirements.txt
+    echo  [ERROR] ÕÒ²»µ½¿ÉÓÃµÄ Python 3.9~3.12
+    echo    Çë°²×° Python 3.12£¨¹´Ñ¡ Add Python to PATH£©:
+    echo    https://www.python.org/downloads/release/python-3129/
+    echo    »òÓÃ conda: conda create -n finance_env python=3.9
     echo.
     pause
     exit /b 1
 )
-for /f "tokens=*" %%v in ('"%PY_HOME%\python.exe" -c "import sys; print(sys.version.split()[0])" 2^>nul') do set "PY_VER=%%v"
-echo        %PY_HOME%
-echo        Python %PY_VER%  [OK]
+
+echo        ¼ì²âµ½: %SYS_PY%
+echo        ´´½¨ .venv ...
+%SYS_PY% -m venv .venv
+if not %errorlevel%==0 (
+    echo  [ERROR] ´´½¨ .venv Ê§°Ü
+    pause
+    exit /b 1
+)
+set "PY_CMD=%PROJECT_ROOT%\.venv\Scripts\python.exe"
+echo        .venv ´´½¨Íê³É [OK]
+
+rem ---------------------------------------------------------------------
+rem 3) °²×°ÒÀÀµ + ×Ô¼ì
+rem ---------------------------------------------------------------------
+:CHECK_DEPS
+echo.
+echo  [3/3] °²×° / Ğ£ÑéÒÀÀµ ...
+if not exist "requirements.txt" (
+    echo  [ERROR] ÕÒ²»µ½ requirements.txt
+    pause
+    exit /b 1
+)
+
+"%PY_CMD%" -c "import PySide6, pandas, akshare, openpyxl" >nul 2>&1
+if errorlevel 1 (
+    echo        ÒÀÀµÈ±Ê§£¬¿ªÊ¼°²×°£¨Çå»ª¾µÏñÔ´£©...
+    "%PY_CMD%" -m pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple >nul 2>&1
+    "%PY_CMD%" -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+    if not %errorlevel%==0 (
+        echo  [ERROR] ÒÀÀµ°²×°Ê§°Ü
+        echo    ¿É¸ÄÓÃÄ¬ÈÏÔ´: pip install -r requirements.txt
+        pause
+        exit /b 1
+    )
+    echo        °²×°Íê³É [OK]
+) else (
+    echo        ÒÀÀµÒÑ¾ÍĞ÷£¬Ìø¹ı°²×°
+)
 
 echo.
-echo  [2/2] æ£€æŸ¥æ ¸å¿ƒä¾èµ– ...
-"%PY_HOME%\python.exe" -c "import PySide6, pandas, akshare, openpyxl; print('  PySide6  ', PySide6.__version__); print('  pandas   ', pandas.__version__); print('  akshare  ', akshare.__version__); print('  openpyxl ', openpyxl.__version__); print('  [OK] å…¨éƒ¨å°±ç»ª')"
+echo  ×Ô¼ìµ¼Èë ...
+"%PY_CMD%" -c "import PySide6, pandas, akshare, openpyxl; print('  PySide6  ', PySide6.__version__); print('  pandas   ', pandas.__version__); print('  akshare  ', akshare.__version__); print('  openpyxl ', openpyxl.__version__); print('  [OK] È«²¿¾ÍĞ÷')"
 if not %errorlevel%==0 (
-    echo  [ERROR] ä¾èµ–ä¸å®Œæ•´ï¼Œè¯·æ‰§è¡Œ:
-    echo      conda activate finance_env
-    echo      pip install -r requirements.txt
+    echo  [ERROR] ×Ô¼ìÊ§°Ü£¬ÇëÖØĞÂÔËĞĞ °²×°»·¾³.bat
     pause
     exit /b 1
 )
 
 echo.
 echo  ============================================================
-echo  ç¯å¢ƒæ­£å¸¸ï¼Œå¯ç›´æ¥åŒå‡» å¯åŠ¨.bat è¿è¡Œç¨‹åº
+echo  »·¾³¾ÍĞ÷£¡Ë«»÷¡¸Æô¶¯.bat¡¹»ò¡¸Æô¶¯£¨ÎŞºÚ¿ò£©.vbs¡¹ÔËĞĞ
 echo  ============================================================
 echo.
 pause

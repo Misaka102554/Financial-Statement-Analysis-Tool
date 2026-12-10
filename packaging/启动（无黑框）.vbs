@@ -1,12 +1,14 @@
 ' =====================================================================
 '  Misaka 财务分析 · 静默启动（无黑色控制台窗口）
-'  会自动探测 .venv 内的 pythonw.exe；未找到则提示先运行 安装环境.bat
+'  Python 探测优先级：
+'    1. %USERPROFILE%\.conda\envs\finance_env\pythonw.exe  （用户已有）
+'    2. .venv\Scripts\pythonw.exe                         （安装环境.bat 建）
 ' =====================================================================
 
 Option Explicit
 
 Dim fso, sh, scriptDir, projectRoot, target, logPath
-Dim pythonExe, cmdLine, errCode, envPath
+Dim pythonExe, errCode, envPath
 
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh  = CreateObject("WScript.Shell")
@@ -16,19 +18,32 @@ projectRoot = fso.GetParentFolderName(scriptDir)
 target      = fso.BuildPath(projectRoot, "gui\app.py")
 logPath     = fso.BuildPath(projectRoot, "runtime_error.log")
 
-' Step 1: 项目根 .venv\Scripts\pythonw.exe （安装环境.bat 建好的）
+' --- Step 1: conda env ---
 pythonExe = ""
-envPath = fso.BuildPath(projectRoot, ".venv\Scripts")
+envPath = fso.BuildPath(sh.ExpandEnvironmentStrings("%USERPROFILE%"), ".conda\envs\finance_env")
 If fso.FileExists(fso.BuildPath(envPath, "pythonw.exe")) Then
     pythonExe = fso.BuildPath(envPath, "pythonw.exe")
 ElseIf fso.FileExists(fso.BuildPath(envPath, "python.exe")) Then
     pythonExe = fso.BuildPath(envPath, "python.exe")
 End If
 
+' --- Step 2: 项目根 .venv ---
+If pythonExe = "" Then
+    envPath = fso.BuildPath(projectRoot, ".venv\Scripts")
+    If fso.FileExists(fso.BuildPath(envPath, "pythonw.exe")) Then
+        pythonExe = fso.BuildPath(envPath, "pythonw.exe")
+    ElseIf fso.FileExists(fso.BuildPath(envPath, "python.exe")) Then
+        pythonExe = fso.BuildPath(envPath, "python.exe")
+    End If
+End If
+
 If pythonExe = "" Then
     MsgBox "找不到 Python 环境。" & vbCrLf & vbCrLf & _
-           "请先双击 packaging\安装环境.bat 完成依赖安装，" & vbCrLf & _
-           "安装完成后再次双击本文件即可正常启动。", _
+           "已尝试：" & vbCrLf & _
+           "  ① " & sh.ExpandEnvironmentStrings("%USERPROFILE%") & "\.conda\envs\finance_env" & vbCrLf & _
+           "  ② " & projectRoot & "\.venv" & vbCrLf & vbCrLf & _
+           "请先运行 packaging\安装环境.bat 创建 .venv，" & vbCrLf & _
+           "或在已有 conda 环境里执行: pip install -r requirements.txt", _
            16, "Misaka 财务分析"
     WScript.Quit 1
 End If
@@ -39,7 +54,7 @@ If Not fso.FileExists(target) Then
     WScript.Quit 1
 End If
 
-' 启动（pythonw 本身就无控制台，直接 Run 即可）
+' --- Step 3: 启动 ---
 sh.CurrentDirectory = projectRoot
 On Error Resume Next
 errCode = sh.Run("""" & pythonExe & """ """ & target & """", 0, False)
