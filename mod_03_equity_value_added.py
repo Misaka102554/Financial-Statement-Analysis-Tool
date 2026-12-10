@@ -147,7 +147,8 @@ def _clean_annual(df: pd.DataFrame, years: int) -> pd.DataFrame:
     return df.set_index('报告日期')
 
 
-def fetch_data(stock_code: str, years: int = DEFAULT_YEARS, verbose: bool = True):
+def fetch_data(stock_code: str, years: int = DEFAULT_YEARS, verbose: bool = True,
+               income_raw=None, bs_raw=None):
     """
     获取并清洗利润表与资产负债表数据，用于股权价值增加表重构。
 
@@ -171,10 +172,11 @@ def fetch_data(stock_code: str, years: int = DEFAULT_YEARS, verbose: bool = True
         print(f'正在获取 {stock_code} 的利润表与资产负债表数据...')
 
     # 利润表：多取 1 年用于同比计算
-    try:
-        income_raw = ak.stock_profit_sheet_by_report_em(symbol=stock_code)
-    except Exception as exc:  # noqa: BLE001
-        raise RuntimeError(f'获取 {stock_code} 利润表失败：{exc}') from exc
+    if income_raw is None:
+        try:
+            income_raw = ak.stock_profit_sheet_by_report_em(symbol=stock_code)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f'获取 {stock_code} 利润表失败：{exc}') from exc
     if income_raw is None or income_raw.empty:
         raise RuntimeError(f'{stock_code} 未返回利润表数据。')
 
@@ -187,10 +189,11 @@ def fetch_data(stock_code: str, years: int = DEFAULT_YEARS, verbose: bool = True
             stock_name = names.iloc[0].strip()
 
     # 资产负债表：仅提取股东权益合计
-    try:
-        bs_raw = ak.stock_balance_sheet_by_report_em(symbol=stock_code)
-    except Exception as exc:  # noqa: BLE001
-        raise RuntimeError(f'获取 {stock_code} 资产负债表失败：{exc}') from exc
+    if bs_raw is None:
+        try:
+            bs_raw = ak.stock_balance_sheet_by_report_em(symbol=stock_code)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f'获取 {stock_code} 资产负债表失败：{exc}') from exc
     if bs_raw is None or bs_raw.empty:
         raise RuntimeError(f'{stock_code} 未返回资产负债表数据。')
 
@@ -964,6 +967,7 @@ def run_with_data(
     expected_return: float = DEFAULT_EXPECTED_RETURN,
     verbose: bool = False,
     output_dir: str | None = None,
+    export: bool = True,
 ):
     """
     供主控模块调用的入口：跳过 fetch，直接用已拉取的利润表+权益数据完成分析与导出。
@@ -994,7 +998,11 @@ def run_with_data(
         income_df, equity_series, expected_return=expected_return
     )
     analyzed = analyze(restructured)
-    excel_path = export_results(analyzed, stock_code, stock_name, output_dir=output_dir, verbose=verbose)
+    excel_path = None
+    if export:
+        excel_path = export_results(
+            analyzed, stock_code, stock_name, output_dir=output_dir, verbose=verbose
+        )
     conclusion = build_conclusion(analyzed)
     print_summary(analyzed, stock_name, stock_code, verbose=verbose)
 

@@ -802,6 +802,7 @@ def run_with_data(
     stock_name: str,
     verbose: bool = False,
     output_dir: str | None = None,
+    export: bool = True,
 ):
     """
     供主控模块调用的入口：跳过 fetch，直接用 mod_02 / mod_03 的 analyze 结果完成综合分析与导出。
@@ -827,7 +828,11 @@ def run_with_data(
         Excel 输出路径。
     """
     analyzed = analyze_comprehensive(balance_analyzed, eva_analyzed, turnover_df)
-    excel_path = export_results(analyzed, stock_code, stock_name, output_dir=output_dir, verbose=verbose)
+    excel_path = None
+    if export:
+        excel_path = export_results(
+            analyzed, stock_code, stock_name, output_dir=output_dir, verbose=verbose
+        )
     conclusion = build_conclusion(analyzed)
     print_summary(analyzed, stock_name, stock_code, verbose=verbose)
 

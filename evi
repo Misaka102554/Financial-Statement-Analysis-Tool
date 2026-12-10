@@ -1,1 +1,4 @@
 conda activate finance_env
+
+cd d:\03_Tool\06_Python\01_Code\11_Finance_Analcysis_Trae
+C:/Users/Nagisa/.conda/envs/finance_env/python.exe -m gui.app

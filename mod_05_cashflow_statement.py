@@ -814,6 +814,7 @@ def run_with_data(
     vat_rate: float = DEFAULT_VAT_RATE,
     verbose: bool = False,
     output_dir: str | None = None,
+    export: bool = True,
 ):
     """
     供主控模块调用的入口：跳过 fetch，直接用已拉取的现金流量表 + mod_03 分析结果完成分析与导出。
@@ -840,10 +841,12 @@ def run_with_data(
     """
     cf_restructured = restructure_cashflow_table(cashflow_df)
     analyzed = analyze_cashflow(cf_restructured, eva_analyzed, vat_rate=vat_rate)
-    excel_path = export_results(
-        analyzed, stock_code, stock_name, vat_rate=vat_rate, output_dir=output_dir,
-        verbose=verbose,
-    )
+    excel_path = None
+    if export:
+        excel_path = export_results(
+            analyzed, stock_code, stock_name, vat_rate=vat_rate, output_dir=output_dir,
+            verbose=verbose,
+        )
     conclusion = build_conclusion(analyzed)
     print_summary(analyzed, stock_name, stock_code, verbose=verbose)
 

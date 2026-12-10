@@ -240,7 +240,8 @@ def _build_accounts(raw: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(accounts, index=raw.index)
 
 
-def fetch_data(stock_code: str, years: int = DEFAULT_YEARS, verbose: bool = True):
+def fetch_data(stock_code: str, years: int = DEFAULT_YEARS, verbose: bool = True,
+               raw_df=None):
     """
     获取并清洗资产负债表数据。
 
@@ -264,7 +265,8 @@ def fetch_data(stock_code: str, years: int = DEFAULT_YEARS, verbose: bool = True
         print(f'正在获取 {stock_code} 的资产负债表数据...')
 
     try:
-        raw_df = ak.stock_balance_sheet_by_report_em(symbol=stock_code)
+        if raw_df is None:
+            raw_df = ak.stock_balance_sheet_by_report_em(symbol=stock_code)
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f'获取 {stock_code} 资产负债表失败：{exc}') from exc
 
@@ -834,9 +836,11 @@ def build_conclusion(analyzed: pd.DataFrame) -> pd.DataFrame:
 # 5. 可选：营运效率（第10章辅助指标）
 # ============================================================================
 
-def fetch_income_data(stock_code: str, years: int = DEFAULT_YEARS):
+def fetch_income_data(stock_code: str, years: int = DEFAULT_YEARS, raw_df=None):
     """获取利润表中的营业收入与营业成本，用于周转率计算。"""
-    df = ak.stock_profit_sheet_by_report_em(symbol=stock_code)
+    if raw_df is None:
+        raw_df = ak.stock_profit_sheet_by_report_em(symbol=stock_code)
+    df = raw_df
     if df is None or df.empty:
         raise RuntimeError('未获取到利润表数据')
 
@@ -1519,6 +1523,7 @@ def run_with_data(
     stock_name: str,
     verbose: bool = False,
     output_dir: str | None = None,
+    export: bool = True,
 ):
     """
     供主控模块调用的入口：跳过 fetch，直接用已拉取的数据完成分析与导出。
@@ -1556,11 +1561,13 @@ def run_with_data(
         except Exception:  # noqa: BLE001
             turnover = None
 
-    excel_path = export_results(
-        analyzed, stock_code, stock_name,
-        output_dir=output_dir, turnover=turnover,
-        verbose=verbose,
-    )
+    excel_path = None
+    if export:
+        excel_path = export_results(
+            analyzed, stock_code, stock_name,
+            output_dir=output_dir, turnover=turnover,
+            verbose=verbose,
+        )
     conclusion = build_conclusion(analyzed)
     print_summary(analyzed, stock_name, stock_code, verbose=verbose)
 

@@ -115,11 +115,15 @@ def _print_mod02_summary(analyzed: pd.DataFrame):
     if analyzed is None or analyzed.empty:
         return
     latest = analyzed.iloc[0]
-    print(f'  {_align("经营资产占比", f"{_pct(latest["经营资产占比"])}（{latest["资产结构类型"]}）")}')
-    print(f'  {_align("金融资产占比", f"{_pct(latest["金融资产占比"])}；长期股权投资占比 {_pct(latest["长期股权投资占比"])}")}')
-    print(f'  {_align("有息债务率", f"{_pct(latest["有息债务率"])}（{latest["资本结构类型"]}）")}')
-    print(f'  {_align("财务杠杆", f"{_num(latest["财务杠杆倍数"])} 倍（{latest["财务杠杆判断"]}）")}')
-    print(f'  {_align("资产资本结构", f"{latest["资产资本结构类型"]}")}')
+    asset_text = f'{_pct(latest["经营资产占比"])}（{latest["资产结构类型"]}）'
+    print(f'  {_align("经营资产占比", asset_text)}')
+    fin_text = f'{_pct(latest["金融资产占比"])}；长期股权投资占比 {_pct(latest["长期股权投资占比"])}'
+    print(f'  {_align("金融资产占比", fin_text)}')
+    debt_text = f'{_pct(latest["有息债务率"])}（{latest["资本结构类型"]}）'
+    print(f'  {_align("有息债务率", debt_text)}')
+    lever_text = f'{_num(latest["财务杠杆倍数"])} 倍（{latest["财务杠杆判断"]}）'
+    print(f'  {_align("财务杠杆", lever_text)}')
+    print(f'  {_align("资产资本结构", latest["资产资本结构类型"])}')
     turnover_text = _pct(latest['周转性经营投入长期化率'])
     if turnover_text == '不适用':
         turnover_val = latest['周转性经营投入长期化率判断']
@@ -130,7 +134,7 @@ def _print_mod02_summary(analyzed: pd.DataFrame):
     if abs(diff) > 0.01 * max(abs(latest['资产总额']), 1):
         print(f'  ⚠ 分类差异 {_money(diff)}（可能含未分类科目）')
     else:
-        print(f'  {_align("分类差异", f"{_money(diff)}（在合理范围内）")}')
+        print(f'  {_align("分类差异", _money(diff) + "（在合理范围内）")}')
 
 
 def _print_mod03_summary(analyzed: pd.DataFrame):
@@ -138,12 +142,20 @@ def _print_mod03_summary(analyzed: pd.DataFrame):
     if analyzed is None or analyzed.empty:
         return
     latest = analyzed.iloc[0]
-    rev_text = f"{_money(latest['(1)营业收入'])}（同比 {_pct(latest['营业收入同比增长率'])}，{latest['营业收入类型']}）"
+    rev_text = f'{_money(latest["(1)营业收入"])}（同比 {_pct(latest["营业收入同比增长率"])}，{latest["营业收入类型"]}）'
     print(f'  {_align("营业收入", rev_text)}')
-    print(f'  {_align("毛利率", f"{_pct(latest["(5)毛利率"])}（{latest["毛利率判断"]}）")}')
-    print(f'  {_align("净利润", f"{_money(latest["(48)净利润"])}（净利率 {_pct(latest["净利率"])}，ROE {_pct(latest["ROE(净资产收益率)"])}）")}')
+    gross_text = f'{_pct(latest["(5)毛利率"])}（{latest["毛利率判断"]}）'
+    print(f'  {_align("毛利率", gross_text)}')
+    profit_text = (
+        f'{_money(latest["(48)净利润"])}（净利率 {_pct(latest["净利率"])}，'
+        f'ROE {_pct(latest["ROE(净资产收益率)"])}）'
+    )
+    print(f'  {_align("净利润", profit_text)}')
     print(f'  {_align("财务成本负担率", _pct(latest["财务成本负担率"]))}')
-    eva_text = f"{_money(latest['(50)股权价值增加值'])}（EVA回报率 {_pct(latest['EVA回报率'])}，{latest['价值判断']}）"
+    eva_text = (
+        f'{_money(latest["(50)股权价值增加值"])}（EVA回报率 '
+        f'{_pct(latest["EVA回报率"])}，{latest["价值判断"]}）'
+    )
     print(f'  {_align("股权价值增加值", eva_text)}')
 
 
@@ -152,16 +164,17 @@ def _print_mod04_summary(analyzed: pd.DataFrame):
     if analyzed is None or analyzed.empty:
         return
     latest = analyzed.iloc[0]
-    print(f'  {_align("ROIC(经营)", f"{_pct(latest["ROIC(息前税后经营)"])}（{latest["ROIC 判断"]}）")}')
-    fin_yield = f"金融 {_pct(latest['金融资产收益率'])}；长期股权投资 {_pct(latest['长期股权投资收益率'])}"
+    roic_text = f'{_pct(latest["ROIC(息前税后经营)"])}（{latest["ROIC 判断"]}）'
+    print(f'  {_align("ROIC(经营)", roic_text)}')
+    fin_yield = f'金融 {_pct(latest["金融资产收益率"])}；长期股权投资 {_pct(latest["长期股权投资收益率"])}'
     print(f'  {_align("资产收益率", fin_yield)}')
     print(f'  {_align("税后债务成本", _pct(latest["税后债务成本"]))}')
     roe_text = (
-        f"{_pct(latest['ROE(杜邦)'])} = "
-        f"经营 {_pct(latest['杜邦分解_经营贡献'])} + "
-        f"金融 {_pct(latest['杜邦分解_金融贡献'])} + "
-        f"投资 {_pct(latest['杜邦分解_投资贡献'])} + "
-        f"债务抵减 {_pct(latest['杜邦分解_债务成本抵减'])}"
+        f'{_pct(latest["ROE(杜邦)"])} = '
+        f'经营 {_pct(latest["杜邦分解_经营贡献"])} + '
+        f'金融 {_pct(latest["杜邦分解_金融贡献"])} + '
+        f'投资 {_pct(latest["杜邦分解_投资贡献"])} + '
+        f'债务抵减 {_pct(latest["杜邦分解_债务成本抵减"])}'
     )
     print(f'  {_align("ROE(杜邦分解)", roe_text)}')
     print(f'  {_align("价值创造类型", latest["价值创造类型"])}')
@@ -175,7 +188,7 @@ def _print_mod05_summary(analyzed: pd.DataFrame):
     print(f'  {_align("营业收入现金含量", _num(latest["营业收入现金含量"]))}')
     print(f'  {_align("净利润现金含量", _num(latest["净利润现金含量"]))}')
     print(f'  {_align("经营现金流状态", latest["经营现金流状态"])}')
-    fcf_text = f"{_money(latest['经营资产自由现金流'])}（自由现金流率 {_pct(latest['自由现金流率'])}）"
+    fcf_text = f'{_money(latest["经营资产自由现金流"])}（自由现金流率 {_pct(latest["自由现金流率"])}）'
     print(f'  {_align("经营资产自由现金流", fcf_text)}')
     print(f'  {_align("分红率(近似)", _pct(latest["分红率(近似)"]))}')
 
@@ -272,6 +285,10 @@ def run_all(
     expected_return: float = DEFAULT_EXPECTED_RETURN,
     vat_rate: float = DEFAULT_VAT_RATE,
     verbose: bool = True,
+    output_dir: str | None = None,
+    export_modules: list[int] | None = None,
+    progress_cb=None,
+    stage_cb=None,
 ) -> dict:
     """
     一键运行 mod_02 ~ mod_05 全部分析。
@@ -291,6 +308,19 @@ def run_all(
     verbose : bool
         是否打印终端输出（含进度、结论、Excel 链接、风险提示）。
         GUI 内嵌调用时可设为 False，只返回 dict。
+    output_dir : str | None
+        导出根目录。None 表示各模块默认的 Analysis_res_XX 目录；
+        传入目录时全部 Excel 写入该目录（GUI 缓存模式使用）。
+    export_modules : list[int] | None
+        需要写 Excel 的模块编号。None 表示与 modules 相同。
+        用于只输出下游结果、但需上游模块数据作为输入的场景（如只导出模块 4）。
+    progress_cb : callable | None
+        模块级进度回调，签名 progress_cb(mod_id: int, info: dict)。
+        每完成一个模块调用一次，info 为该模块的结果字典（可能含 error）。
+        GUI 后台补齐模块时用于在按钮上显示进度。
+    stage_cb : callable | None
+        整体阶段进度回调，签名 stage_cb(percent: int, text: str)。
+        包含数据拉取（真实进度）与模块分析两个阶段，供首页进度条使用。
 
     返回
     ----
@@ -311,6 +341,9 @@ def run_all(
     if modules is None:
         modules = [2, 3, 4, 5]
     modules = sorted(set(modules))
+    if export_modules is None:
+        export_modules = modules
+    export_modules = sorted(set(export_modules))
 
     t_start = time.perf_counter()
 
@@ -319,13 +352,33 @@ def run_all(
     if not stock_code:
         raise ValueError(f'无法识别股票代码：{stock}')
 
-    # --- 2. 统一拉取原始数据 ---
+    if stage_cb is not None:
+        stage_cb(3, '识别股票代码')
+
+    # --- 2. 统一拉取原始数据（按需请求，避免多余接口调用）---
+    need_balance = bool({2, 3} & set(modules))
+    need_income = need_balance
+    need_cashflow = 5 in modules
+
     if verbose:
         print(f'[主控] 开始分析 {stock}（{stock_code}，最近 {years} 年）')
-        print('[主控] 统一拉取 akshare 年报数据...')
+        print('[主控] 按需拉取 akshare 年报数据...')
 
-    raw = fetch_all_raw(stock_code, years=years, verbose=verbose)
+    def _fetch_progress(fraction, text):
+        """数据拉取阶段：3%~52% 按真实拉取/清洗进度推进。"""
+        if stage_cb is not None:
+            stage_cb(3 + int(49 * fraction), text)
+
+    raw = fetch_all_raw(
+        stock_code, years=years, verbose=verbose,
+        need_balance=need_balance,
+        need_income=need_income,
+        need_cashflow=need_cashflow,
+        progress_cb=_fetch_progress,
+    )
     stock_name = raw.stock_name
+    if stage_cb is not None:
+        stage_cb(53, '数据拉取完成')
 
     # --- 3. 分发到各模块 ---
     results: dict = {}
@@ -333,12 +386,22 @@ def run_all(
     analyzed_eva = None
     turnover_base = None
 
+    # 模块阶段进度：53% → 98%，按已完成的模块数均分
+    _module_total = max(len(modules), 1)
+    _module_done = [0]
+
+    def _report_module(label):
+        _module_done[0] += 1
+        if stage_cb is not None:
+            stage_cb(53 + int(45 * _module_done[0] / _module_total), label)
+
     # 模块 2：资产资本表
     if 2 in modules:
         try:
             analyzed_balance, conclusion_b, excel_02, turnover_base = mod02_run(
                 raw.bs_for_mod02, raw.income_for_turnover,
                 stock_code, stock_name, verbose=False,
+                output_dir=output_dir, export=(2 in export_modules),
             )
             results['mod_02'] = {
                 'analyzed': analyzed_balance,
@@ -352,6 +415,9 @@ def run_all(
             results['mod_02'] = {'error': str(exc)}
             if verbose:
                 print(f'[主控] 模块 2 资产资本表      ❌ {exc}')
+        if progress_cb is not None:
+            progress_cb(2, results.get('mod_02'))
+        _report_module('模块 2 资产资本表完成')
 
     # 模块 3：股权价值增加
     if 3 in modules:
@@ -360,6 +426,7 @@ def run_all(
                 raw.income_for_eva, raw.equity_series,
                 stock_code, stock_name,
                 expected_return=expected_return, verbose=False,
+                output_dir=output_dir, export=(3 in export_modules),
             )
             results['mod_03'] = {
                 'analyzed': analyzed_eva,
@@ -372,6 +439,9 @@ def run_all(
             results['mod_03'] = {'error': str(exc)}
             if verbose:
                 print(f'[主控] 模块 3 股权价值增加    ❌ {exc}')
+        if progress_cb is not None:
+            progress_cb(3, results.get('mod_03'))
+        _report_module('模块 3 股权价值增加完成')
 
     # 模块 4：综合分析（依赖 mod_02 / mod_03 结果）
     if 4 in modules:
@@ -398,6 +468,7 @@ def run_all(
                     analyzed_c, conclusion_c, excel_04 = mod04_run(
                         analyzed_balance, analyzed_eva, turnover_df,
                         stock_code, stock_name, verbose=False,
+                        output_dir=output_dir, export=(4 in export_modules),
                     )
                     results['mod_04'] = {
                         'analyzed': analyzed_c,
@@ -410,6 +481,9 @@ def run_all(
                     results['mod_04'] = {'error': str(exc)}
                     if verbose:
                         print(f'[主控] 模块 4 综合分析        ❌ {exc}')
+        if progress_cb is not None:
+            progress_cb(4, results.get('mod_04'))
+        _report_module('模块 4 综合分析完成')
 
     # 模块 5：现金流量（依赖 mod_03 结果）
     if 5 in modules:
@@ -423,6 +497,7 @@ def run_all(
                     raw.cashflow, analyzed_eva,
                     stock_code, stock_name,
                     vat_rate=vat_rate, verbose=False,
+                    output_dir=output_dir, export=(5 in export_modules),
                 )
                 results['mod_05'] = {
                     'analyzed': analyzed_f,
@@ -435,6 +510,9 @@ def run_all(
                 results['mod_05'] = {'error': str(exc)}
                 if verbose:
                     print(f'[主控] 模块 5 现金流量        ❌ {exc}')
+        if progress_cb is not None:
+            progress_cb(5, results.get('mod_05'))
+        _report_module('模块 5 现金流量完成')
 
     elapsed = time.perf_counter() - t_start
 
@@ -465,6 +543,8 @@ def run_all(
         print(f'[主控] 全部完成，耗时 {elapsed:.1f} 秒')
 
     # --- 5. 组装返回 dict ---
+    if stage_cb is not None:
+        stage_cb(99, '整理结果')
     return {
         'stock_name': stock_name,
         'stock_code': stock_code,
