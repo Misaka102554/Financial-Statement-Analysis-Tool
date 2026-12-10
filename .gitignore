@@ -2,11 +2,30 @@
 __pycache__/
 *.pyc
 
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 打包产物（已放弃 PyInstaller，但保留以防万一）
+build/
+dist/
+*.spec
+_MEI*/
+
 # 分析结果输出目录（不纳入版本控制）
+Analysis_res_*/
 Analysis_res_02_资产资本分析/
 Analysis_res_03_股权价值分析/
 Analysis_res_04_综合分析/
 Analysis_res_05_现金流分析/
+
+# 临时 / 缓存文件
+*.log
+runtime_error.log
+
+# 用户快捷方式
+*.lnk
 
 # Jupyter Notebook 检查点
 .ipynb_checkpoints/
